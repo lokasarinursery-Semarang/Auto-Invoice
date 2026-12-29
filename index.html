@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo Pembuat Invoice Otomatis</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; padding: 20px; background: #f4f6f9; color: #333; }
+
+    .container {
+      display: flex;
+      gap: 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+      align-items: flex-start;
+    }
+
+    .form-panel {
+      flex: 1;
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    }
+    .form-panel h2 { margin-top: 0; font-size: 18px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #555; }
+    .form-group input, .form-group textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px;
+    }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+
+    .item-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+    .item-row input.desc { flex: 2; }
+    .item-row input.qty { flex: 0.7; }
+    .item-row input.price { flex: 1.2; }
+    .btn {
+      padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .btn-add { background: #e2e8f0; color: #1e293b; width: 100%; margin-top: 4px; }
+    .btn-remove { background: #fee2e2; color: #dc2626; padding: 8px 10px; }
+    .btn-print { background: #2563eb; color: #fff; width: 100%; margin-top: 16px; padding: 12px; font-size: 15px; }
+    .btn-print:hover { background: #1d4ed8; }
+
+    .preview-panel {
+      flex: 1.2;
+      background: #fff;
+      padding: 40px;
+      border-radius: 10px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      min-height: 600px;
+    }
+    .inv-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2563eb; padding-bottom: 16px; margin-bottom: 24px; }
+    .inv-title { font-size: 28px; font-weight: 800; color: #2563eb; margin: 0; letter-spacing: 1px; }
+    .inv-meta { text-align: right; font-size: 13px; color: #555; }
+    .inv-parties { display: flex; justify-content: space-between; margin-bottom: 30px; font-size: 14px; }
+    .inv-parties h4 { margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase; color: #888; }
+
+    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 14px; }
+    th { background: #f1f5f9; text-align: left; padding: 10px; border-bottom: 2px solid #cbd5e1; }
+    td { padding: 10px; border-bottom: 1px solid #e2e8f0; }
+    .text-right { text-align: right; }
+
+    .inv-totals { width: 50%; margin-left: auto; font-size: 14px; }
+    .inv-totals div { display: flex; justify-content: space-between; padding: 6px 0; }
+    .inv-totals .grand-total { font-size: 18px; font-weight: 700; color: #2563eb; border-top: 2px solid #333; padding-top: 10px; margin-top: 6px; }
+    .inv-notes { margin-top: 40px; font-size: 13px; color: #666; border-top: 1px dashed #ccc; padding-top: 12px; }
+
+    @media (max-width: 850px) { .container { flex-direction: column; } .preview-panel { width: 100%; padding: 20px; } }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .form-panel { display: none; }
+      .container { display: block; max-width: 100%; }
+      .preview-panel { box-shadow: none; padding: 0; border-radius: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="form-panel">
+    <h2>Input Data Invoice</h2>
+    <div class="row">
+      <div class="form-group">
+        <label>Nomor Invoice</label>
+        <input type="text" id="in-number" value="INV-2026-001" oninput="render()">
+      </div>
+      <div class="form-group">
+        <label>Tanggal</label>
+        <input type="date" id="in-date" oninput="render()">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Nama Usaha / Pengirim</label>
+      <input type="text" id="in-from-name" value="Studio Kreatif Nusantara" oninput="render()">
+    </div>
+    <div class="form-group">
+      <label>Alamat / Kontak Pengirim</label>
+      <textarea id="in-from-addr" rows="2" oninput="render()">Jl. Pemuda No. 12, Semarang&#10;WA: 0812-3456-7890</textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Ditagihkan Kepada (Nama Klien)</label>
+      <input type="text" id="in-to-name" value="PT Maju Bersama" oninput="render()">
+    </div>
+    <div class="form-group">
+      <label>Alamat / Kontak Klien</label>
+      <textarea id="in-to-addr" rows="2" oninput="render()">Jl. Sudirman Kav. 50, Jakarta</textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Daftar Barang / Jasa</label>
+      <div id="items-container"></div>
+      <button type="button" class="btn btn-add" onclick="addItem()">+ Tambah Item</button>
+    </div>
+
+    <div class="form-group">
+      <label>Pajak / PPN (%)</label>
+      <input type="number" id="in-tax" value="11" min="0" oninput="render()">
+    </div>
+    <div class="form-group">
+      <label>Catatan / Info Rekening</label>
+      <textarea id="in-notes" rows="2" oninput="render()">Transfer ke Bank BCA: 123-456-7890 a/n Studio Kreatif Nusantara.&#10;Jatuh tempo 7 hari setelah invoice diterima.</textarea>
+    </div>
+
+    <button type="button" class="btn btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
+  </div>
+
+  <div class="preview-panel">
+    <div class="inv-header">
+      <div>
+        <h1 class="inv-title">INVOICE</h1>
+        <div id="out-from-name" style="font-weight:700; margin-top:6px;"></div>
+      </div>
+      <div class="inv-meta">
+        <div>No: <strong id="out-number"></strong></div>
+        <div>Tanggal: <span id="out-date"></span></div>
+      </div>
+    </div>
+
+    <div class="inv-parties">
+      <div>
+        <h4>Dari</h4>
+        <div id="out-from-addr" style="white-space: pre-line;"></div>
+      </div>
+      <div style="text-align:right;">
+        <h4>Tagihan Untuk</h4>
+        <strong id="out-to-name"></strong>
+        <div id="out-to-addr" style="white-space: pre-line;"></div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Deskripsi</th>
+          <th class="text-right">Qty</th>
+          <th class="text-right">Harga Satuan</th>
+          <th class="text-right">Jumlah</th>
+        </tr>
+      </thead>
+      <tbody id="out-items"></tbody>
+    </table>
+
+    <div class="inv-totals">
+      <div><span>Subtotal</span><span id="out-subtotal">Rp 0</span></div>
+      <div><span>Pajak (<span id="out-tax-rate">0</span>%)</span><span id="out-tax">Rp 0</span></div>
+      <div class="grand-total"><span>Total</span><span id="out-total">Rp 0</span></div>
+    </div>
+
+    <div class="inv-notes">
+      <strong>Catatan:</strong>
+      <div id="out-notes" style="white-space: pre-line; margin-top:4px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let items = [
+    { desc: "Jasa Pembuatan Website Portfolio", qty: 1, price: 2500000 },
+    { desc: "Domain & Hosting (1 Tahun)", qty: 1, price: 500000 }
+  ];
+
+  document.getElementById('in-date').valueAsDate = new Date();
+
+  const formatRp = (num) => "Rp " + Number(num).toLocaleString('id-ID');
+
+  function escapeHtml(value) {
+    return String(value)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#039;');
+  }
+
+  function renderFormItems() {
+    const container = document.getElementById('items-container');
+    container.innerHTML = '';
+    items.forEach((item, index) => {
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `
+        <input class="desc" type="text" placeholder="Deskripsi" value="${escapeHtml(item.desc)}" oninput="updateItem(${index}, 'desc', this.value)">
+        <input class="qty" type="number" placeholder="Qty" value="${item.qty}" min="1" oninput="updateItem(${index}, 'qty', this.value)">
+        <input class="price" type="number" placeholder="Harga" value="${item.price}" min="0" oninput="updateItem(${index}, 'price', this.value)">
+        <button type="button" class="btn btn-remove" onclick="removeItem(${index})">X</button>
+      `;
+      container.appendChild(row);
+    });
+  }
+
+  function addItem() {
+    items.push({ desc: "", qty: 1, price: 0 });
+    renderFormItems();
+    render();
+  }
+
+  function removeItem(index) {
+    items.splice(index, 1);
+    renderFormItems();
+    render();
+  }
+
+  function updateItem(index, field, value) {
+    items[index][field] = field === 'desc' ? value : Number(value);
+    render();
+  }
+
+  function render() {
+    document.getElementById('out-number').innerText = document.getElementById('in-number').value;
+    document.getElementById('out-date').innerText = document.getElementById('in-date').value;
+    document.getElementById('out-from-name').innerText = document.getElementById('in-from-name').value;
+    document.getElementById('out-from-addr').innerText = document.getElementById('in-from-addr').value;
+    document.getElementById('out-to-name').innerText = document.getElementById('in-to-name').value;
+    document.getElementById('out-to-addr').innerText = document.getElementById('in-to-addr').value;
+    document.getElementById('out-notes').innerText = document.getElementById('in-notes').value;
+
+    const tbody = document.getElementById('out-items');
+    tbody.innerHTML = '';
+    let subtotal = 0;
+
+    items.forEach(item => {
+      const qty = Number(item.qty) || 0;
+      const price = Number(item.price) || 0;
+      const amount = qty * price;
+      subtotal += amount;
+      const row = document.createElement('tr');
+
+      const descCell = document.createElement('td');
+      descCell.innerText = item.desc || '-';
+      const qtyCell = document.createElement('td');
+      qtyCell.className = 'text-right';
+      qtyCell.innerText = qty;
+      const priceCell = document.createElement('td');
+      priceCell.className = 'text-right';
+      priceCell.innerText = formatRp(price);
+      const amountCell = document.createElement('td');
+      amountCell.className = 'text-right';
+      amountCell.innerText = formatRp(amount);
+
+      row.append(descCell, qtyCell, priceCell, amountCell);
+      tbody.appendChild(row);
+    });
+
+    const taxRate = Number(document.getElementById('in-tax').value) || 0;
+    const taxAmount = subtotal * (taxRate / 100);
+    const total = subtotal + taxAmount;
+
+    document.getElementById('out-subtotal').innerText = formatRp(subtotal);
+    document.getElementById('out-tax-rate').innerText = taxRate;
+    document.getElementById('out-tax').innerText = formatRp(taxAmount);
+    document.getElementById('out-total').innerText = formatRp(total);
+  }
+
+  renderFormItems();
+  render();
+  
+</script>
+</body>
+</html>
